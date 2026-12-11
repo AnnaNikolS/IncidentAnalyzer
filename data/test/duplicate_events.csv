@@ -1,0 +1,6 @@
+
+event_id,timestamp,event_type,user,source_ip,host,description
+E001,2026-12-01 09:00:00,Failed Login,alex,192.168.10.15,PC-01,Multiple failed login attempts
+E001,2026-12-01 09:00:00,Failed Login,alex,192.168.10.15,PC-01,Multiple failed login attempts
+E002,2026-12-01 09:05:00,Successful Login,alex,192.168.10.15,PC-01,Successful login
+E003,2026-12-01 09:10:00,PowerShell Execution,alex,192.168.10.15,PC-01,Suspicious PowerShell command executed

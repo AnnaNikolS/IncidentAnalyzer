@@ -1,13 +1,20 @@
 
 import hashlib
+from io import BytesIO
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
-from src.preprocessing import preprocess_events
+from src.preprocessing import REQUIRED_COLUMNS, preprocess_events
 from src.baseline import group_events_baseline
 from src.clustering import cluster_events_dbscan
 from src.incident_builder import build_incident_cards
+
+
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_DBSCAN_EVENTS = 1_000
+MAX_BASELINE_EVENTS = 10_000
 
 
 st.set_page_config(
@@ -18,19 +25,57 @@ st.set_page_config(
 )
 
 
+def read_event_csv(file_bytes: bytes) -> pd.DataFrame:
+    """Reads a CSV in common UTF-8 or Windows-1251 encodings."""
+
+    for encoding in ("utf-8-sig", "cp1251"):
+        try:
+            return pd.read_csv(BytesIO(file_bytes), encoding=encoding)
+        except UnicodeDecodeError:
+            continue
+        except pd.errors.EmptyDataError as error:
+            raise ValueError("CSV-файл пустой.") from error
+        except pd.errors.ParserError as error:
+            raise ValueError(
+                "Не удалось разобрать CSV. Проверьте разделители и строки."
+            ) from error
+
+    raise ValueError(
+        "Не удалось прочитать кодировку файла. Сохраните CSV в UTF-8."
+    )
+
+
+def make_safe_csv_export(events: pd.DataFrame) -> bytes:
+    """Prevents spreadsheet formulas in untrusted event text on export."""
+
+    result = events.copy()
+    text_columns = result.select_dtypes(
+        include=["object", "string"]
+    ).columns
+
+    for column in text_columns:
+        result[column] = result[column].map(
+            lambda value: (
+                "'" + value
+                if isinstance(value, str)
+                and value.lstrip().startswith(("=", "+", "-", "@"))
+                else value
+            )
+        )
+
+    return result.to_csv(index=False).encode("utf-8-sig")
+
+
 # ---------- СТИЛИ ----------
 
 st.markdown(
     """
     <style>
-    @import url(
-        'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap'
-    );
-
     .stApp {
         background-color: #0B1120;
         color: #E5E7EB;
-        font-family: 'Inter', sans-serif;
+        font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont,
+            'Segoe UI', sans-serif;
     }
 
     header[data-testid="stHeader"] {
@@ -198,6 +243,15 @@ if "analyzed_algorithm" not in st.session_state:
 if "analyzed_file_hash" not in st.session_state:
     st.session_state.analyzed_file_hash = None
 
+if "analyzed_settings" not in st.session_state:
+    st.session_state.analyzed_settings = None
+
+if "input_event_count" not in st.session_state:
+    st.session_state.input_event_count = None
+
+if "discarded_event_count" not in st.session_state:
+    st.session_state.discarded_event_count = None
+
 
 # ---------- ОЧИСТКА РЕЗУЛЬТАТОВ ----------
 
@@ -209,6 +263,9 @@ def clear_analysis():
     st.session_state.analyzed_filename = None
     st.session_state.analyzed_algorithm = None
     st.session_state.analyzed_file_hash = None
+    st.session_state.analyzed_settings = None
+    st.session_state.input_event_count = None
+    st.session_state.discarded_event_count = None
 
     st.session_state.pop("selected_incident", None)
 
@@ -243,6 +300,53 @@ with st.sidebar:
         ],
         key="algorithm",
         on_change=clear_analysis,
+    )
+
+    if algorithm == "DBSCAN":
+        eps = st.slider(
+            "Порог DBSCAN (eps)",
+            min_value=0.10,
+            max_value=1.00,
+            value=0.60,
+            step=0.05,
+            help="Максимальное расстояние для связи событий.",
+            on_change=clear_analysis,
+        )
+        min_samples = st.number_input(
+            "Минимум событий в группе",
+            min_value=2,
+            max_value=10,
+            value=2,
+            step=1,
+            help="Число близких событий для формирования группы.",
+            on_change=clear_analysis,
+        )
+        time_window_minutes = st.slider(
+            "Максимальное временное окно, мин",
+            min_value=5,
+            max_value=120,
+            value=30,
+            step=5,
+            help="Пара событий дальше этого окна не связывается.",
+            on_change=clear_analysis,
+        )
+    else:
+        eps = 0.60
+        min_samples = 2
+        time_window_minutes = st.slider(
+            "Временное окно базовой группировки, мин",
+            min_value=5,
+            max_value=120,
+            value=30,
+            step=5,
+            on_change=clear_analysis,
+        )
+
+    analysis_settings = (
+        algorithm,
+        float(eps),
+        int(min_samples),
+        int(time_window_minutes),
     )
 
     st.divider()
@@ -281,10 +385,21 @@ st.markdown(
 uploaded_file = st.file_uploader(
     "Загрузите журнал событий информационной безопасности",
     type=["csv"],
-    help="Поддерживается формат CSV.",
+    help="CSV в UTF-8 или Windows-1251, не более 10 МБ.",
     key="uploaded_csv",
     on_change=clear_analysis,
 )
+
+with st.expander("Формат входного CSV"):
+    st.write("Обязательные столбцы:")
+    st.code(", ".join(REQUIRED_COLUMNS), language="text")
+    template = pd.DataFrame(columns=REQUIRED_COLUMNS)
+    st.download_button(
+        "Скачать пустой шаблон CSV",
+        data=template.to_csv(index=False).encode("utf-8-sig"),
+        file_name="incident_events_template.csv",
+        mime="text/csv",
+    )
 
 
 # ---------- ОСНОВНАЯ ЛОГИКА ----------
@@ -298,13 +413,18 @@ if uploaded_file is not None:
             file_bytes
         ).hexdigest()
 
-        raw_data = pd.read_csv(uploaded_file)
+        if len(file_bytes) > MAX_UPLOAD_BYTES:
+            raise ValueError("Размер файла превышает ограничение 10 МБ.")
+
+        raw_data = read_event_csv(file_bytes)
 
         if (
             st.session_state.analyzed_file_hash
             != current_file_hash
             or st.session_state.analyzed_algorithm
             != algorithm
+            or st.session_state.analyzed_settings
+            != analysis_settings
         ):
             clear_analysis()
 
@@ -348,6 +468,14 @@ if uploaded_file is not None:
         )
 
         st.write(f"**{algorithm}**")
+        st.caption(
+            f"Параметры: временное окно {time_window_minutes} мин"
+            + (
+                f", eps={eps:.2f}, min_samples={min_samples}"
+                if algorithm == "DBSCAN"
+                else ""
+            )
+        )
 
         if st.button(
             "▶ Запустить анализ",
@@ -355,17 +483,40 @@ if uploaded_file is not None:
             use_container_width=True,
         ):
 
+            clear_analysis()
+
             with st.spinner("Выполняется анализ событий..."):
 
                 events = preprocess_events(raw_data)
 
+                if events.empty:
+                    raise ValueError(
+                        "После очистки не осталось событий "
+                        "с корректными датами и идентификаторами."
+                    )
+
+                event_limit = (
+                    MAX_DBSCAN_EVENTS
+                    if algorithm == "DBSCAN"
+                    else MAX_BASELINE_EVENTS
+                )
+                if len(events) > event_limit:
+                    raise ValueError(
+                        f"Для алгоритма «{algorithm}» допускается "
+                        f"не более {event_limit:,} событий после очистки."
+                    )
+
                 if algorithm == "DBSCAN":
                     grouped_events = cluster_events_dbscan(
-                        events
+                        events,
+                        eps=float(eps),
+                        min_samples=int(min_samples),
+                        time_window_minutes=int(time_window_minutes),
                     )
                 else:
                     grouped_events = group_events_baseline(
-                        events
+                        events,
+                        time_window_minutes=int(time_window_minutes),
                     )
 
                 incident_cards = build_incident_cards(
@@ -377,6 +528,11 @@ if uploaded_file is not None:
                 st.session_state.analyzed_filename = uploaded_file.name
                 st.session_state.analyzed_algorithm = algorithm
                 st.session_state.analyzed_file_hash = current_file_hash
+                st.session_state.analyzed_settings = analysis_settings
+                st.session_state.input_event_count = len(raw_data)
+                st.session_state.discarded_event_count = (
+                    len(raw_data) - len(events)
+                )
 
                 st.session_state.pop("selected_incident", None)
 
@@ -390,6 +546,7 @@ if uploaded_file is not None:
             and st.session_state.analyzed_file_hash
             == current_file_hash
             and st.session_state.analyzed_algorithm == algorithm
+            and st.session_state.analyzed_settings == analysis_settings
         )
 
         # ---------- РЕЗУЛЬТАТЫ АНАЛИЗА ----------
@@ -415,9 +572,9 @@ if uploaded_file is not None:
             metrics = [
                 (
                     col1,
-                    "Обработано событий",
+                    "Событий после очистки",
                     len(events),
-                    "Всего событий в журнале",
+                    f"Из {st.session_state.input_event_count} строк файла",
                 ),
                 (
                     col2,
@@ -427,9 +584,9 @@ if uploaded_file is not None:
                 ),
                 (
                     col3,
-                    "Событий без инцидента",
+                    "Событий DBSCAN без группы",
                     int((events["incident_id"] == -1).sum()),
-                    "События, отнесённые к шуму",
+                    "Шум; для базового метода — 0",
                 ),
             ]
 
@@ -452,6 +609,13 @@ if uploaded_file is not None:
                         """,
                         unsafe_allow_html=True,
                     )
+
+            if st.session_state.discarded_event_count:
+                st.warning(
+                    "При очистке удалено строк: "
+                    f"{st.session_state.discarded_event_count}. "
+                    "Причины: дубликаты, пустые ID или некорректные даты."
+                )
 
             # ---------- КАРТОЧКИ ИНЦИДЕНТОВ ----------
 
@@ -617,9 +781,7 @@ if uploaded_file is not None:
                 hide_index=True,
             )
 
-            csv_data = events.to_csv(
-                index=False
-            ).encode("utf-8-sig")
+            csv_data = make_safe_csv_export(events)
 
             st.download_button(
                 label="⬇ Скачать результаты анализа",
@@ -627,6 +789,10 @@ if uploaded_file is not None:
                 file_name="incident_analysis.csv",
                 mime="text/csv",
                 use_container_width=True,
+            )
+            st.caption(
+                "Текстовые значения, похожие на формулы таблиц, "
+                "безопасно экранируются в скачиваемом CSV."
             )
 
         else:
@@ -636,10 +802,12 @@ if uploaded_file is not None:
                 "результаты и карточки инцидентов."
             )
 
-    except Exception as error:
-
+    except ValueError as error:
+        st.error(str(error))
+    except Exception:
         st.error(
-            f"Ошибка при обработке файла: {error}"
+            "Не удалось обработать файл. Проверьте CSV и "
+            "обязательные столбцы, затем попробуйте снова."
         )
 
 else:
@@ -658,4 +826,17 @@ else:
     st.info(
         "Загрузите CSV-файл с событиями информационной безопасности, "
         "чтобы начать анализ."
+    )
+
+    sample_path = (
+        Path(__file__).resolve().parents[1]
+        / "data"
+        / "test"
+        / "demo_events.csv"
+    )
+    st.download_button(
+        "Скачать короткий синтетический пример",
+        data=sample_path.read_bytes(),
+        file_name="demo_events.csv",
+        mime="text/csv",
     )

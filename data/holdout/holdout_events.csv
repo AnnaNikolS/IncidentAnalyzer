@@ -1,0 +1,13 @@
+event_id,timestamp,event_type,user,source_ip,host,description,expected_group
+H001,2026-12-10 08:00:00,Failed Login,olga,10.20.1.15,WS-101,Repeated authentication failures,H1
+H002,2026-12-10 08:04:00,Successful Login,olga,10.20.1.25,WS-102,Successful login after failures,H1
+H003,2026-12-10 08:11:00,PowerShell Execution,olga,10.20.1.35,WS-103,Unusual PowerShell process started,H1
+H004,2026-12-10 09:00:00,Failed Login,ivan,10.20.2.10,SRV-201,Repeated service account failures,H2
+H005,2026-12-10 09:08:00,Successful Login,ivan,10.20.2.10,SRV-201,Service account authenticated,H2
+H006,2026-12-10 09:15:00,Privilege Change,ivan,10.20.2.10,SRV-201,Unexpected privilege change,H2
+H007,2026-12-10 11:00:00,Failed Login,maria,10.20.3.15,WS-301,Authentication failures,H3
+H008,2026-12-10 11:07:00,Account Lockout,maria,10.20.3.15,WS-301,Account locked after repeated failures,H3
+H009,2026-12-10 12:00:00,Successful Login,oleg,10.20.4.20,WS-401,Interactive login,H4A
+H010,2026-12-10 12:45:00,File Access,oleg,10.20.4.20,WS-401,File opened later in a separate session,H4B
+H011,2026-12-10 13:15:00,Successful Login,alex,10.20.5.5,WS-501,Login from shared test address,H5
+H012,2026-12-10 13:17:00,Successful Login,boris,10.20.5.5,WS-502,Another user from the same test address,H6

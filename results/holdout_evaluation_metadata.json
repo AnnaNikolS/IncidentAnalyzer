@@ -1,0 +1,32 @@
+{
+  "evaluated_at_utc": "2026-12-11T20:39:04.309606+00:00",
+  "dataset": "data/holdout/holdout_events.csv",
+  "dataset_sha256": "561d3719e5e779bd4c592913578ecffdda4ef4bbab89c7229915d42052051d5c",
+  "event_count": 12,
+  "expected_group_count": 7,
+  "parameters": {
+    "dbscan_eps": 0.6,
+    "dbscan_min_samples": 2,
+    "time_window_minutes": 30
+  },
+  "python": "3.13.9",
+  "dependencies": {
+    "pandas": "2.3.3",
+    "numpy": "2.3.5",
+    "scikit-learn": "1.7.2"
+  },
+  "metrics": {
+    "DBSCAN": {
+      "ARI": 1.0,
+      "Precision": 1.0,
+      "Recall": 1.0,
+      "F1-score": 1.0
+    },
+    "Базовая группировка": {
+      "ARI": 0.6343490304709142,
+      "Precision": 0.8,
+      "Recall": 0.5714285714285714,
+      "F1-score": 0.6666666666666666
+    }
+  }
+}

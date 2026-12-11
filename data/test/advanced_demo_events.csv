@@ -1,0 +1,26 @@
+
+event_id,timestamp,event_type,user,source_ip,host,description,scenario_id,expected_group
+1,2026-12-05 09:00:00,Failed Login,admin,192.168.1.10,PC-01,Failed login attempt,1,S1
+2,2026-12-05 09:02:00,Failed Login,admin,192.168.1.10,PC-01,Incorrect password entered,1,S1
+3,2026-12-05 09:04:00,Failed Login,admin,192.168.1.10,PC-01,Repeated failed login,1,S1
+4,2026-12-05 09:06:00,Failed Login,admin,192.168.1.10,PC-01,Authentication failure,1,S1
+5,2026-12-05 09:08:00,Failed Login,admin,192.168.1.10,PC-01,Repeated authentication failure,1,S1
+6,2026-12-05 09:10:00,Successful Login,admin,192.168.1.10,PC-01,Successful login after failures,1,S1
+7,2026-12-05 10:00:00,PowerShell,user1,192.168.1.20,PC-02,PowerShell process started,2,S2
+8,2026-12-05 10:02:00,PowerShell,user1,192.168.1.20,PC-02,Encoded command executed,2,S2
+9,2026-12-05 10:04:00,Process Creation,user1,192.168.1.20,PC-02,Unusual process created,2,S2
+10,2026-12-05 10:06:00,PowerShell,user1,192.168.1.20,PC-02,Suspicious script execution,2,S2
+11,2026-12-05 10:08:00,Network Connection,user1,192.168.1.20,PC-02,Outbound connection established,2,S2
+12,2026-12-05 10:10:00,File Access,user1,192.168.1.20,PC-02,Access to unusual file,2,S2
+13,2026-12-05 11:00:00,Successful Login,analyst,10.0.0.15,PC-03,User login from first workstation,3,S3
+14,2026-12-05 11:04:00,File Access,analyst,10.0.0.15,PC-03,Access to shared documents,3,S3
+15,2026-12-05 11:08:00,Successful Login,analyst,172.16.0.25,PC-04,User login from another workstation,3,S3
+16,2026-12-05 11:12:00,File Access,analyst,172.16.0.25,PC-04,Access to same shared documents,3,S3
+17,2026-12-05 11:16:00,Successful Login,analyst,10.0.0.30,PC-05,Another login by same user,3,S3
+18,2026-12-05 11:20:00,File Access,analyst,10.0.0.30,PC-05,Repeated access to shared documents,3,S3
+19,2026-12-05 12:00:00,Successful Login,employee1,192.168.1.50,PC-06,Regular employee login,0,B1
+20,2026-12-05 12:03:00,File Access,employee1,192.168.1.50,PC-06,Opened work document,0,B1
+21,2026-12-05 12:06:00,Successful Login,employee2,192.168.1.50,PC-07,Regular employee login,0,B2
+22,2026-12-05 12:09:00,File Access,employee2,192.168.1.50,PC-07,Opened work document,0,B2
+23,2026-12-05 12:12:00,Successful Login,employee3,192.168.1.50,PC-08,Regular employee login,0,B3
+24,2026-12-05 12:15:00,File Access,employee3,192.168.1.50,PC-08,Opened work document,0,B3

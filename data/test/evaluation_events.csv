@@ -1,0 +1,12 @@
+event_id,timestamp,event_type,user,source_ip,host,description,expected_group
+E001,2026-12-01 09:00:00,Failed Login,alex,192.168.10.15,PC-01,Multiple failed login attempts,G1
+E002,2026-12-01 09:05:00,Successful Login,alex,192.168.10.25,PC-02,Successful login after failed attempts,G1
+E003,2026-12-01 09:10:00,PowerShell Execution,alex,192.168.10.35,PC-03,Suspicious PowerShell command executed,G1
+E004,2026-12-01 10:00:00,Failed Login,maria,10.0.0.1,PC-10,Failed authentication attempt,G2
+E005,2026-12-01 10:04:00,Successful Login,maria,10.0.0.1,PC-10,User successfully authenticated,G2
+E006,2026-12-01 10:02:00,File Access,peter,10.0.0.1,PC-20,Access to a shared document,G3
+E007,2026-12-01 10:07:00,Application Launch,peter,10.0.0.1,PC-20,Office application started,G3
+E008,2026-12-01 11:00:00,Failed Login,analyst,172.16.0.10,PC-30,Failed login attempt,G4
+E009,2026-12-01 11:10:00,Account Lockout,analyst,172.16.0.10,PC-30,Account locked after repeated failures,G4
+E010,2026-12-01 12:00:00,Successful Login,analyst,172.16.0.10,PC-30,New successful login session,G5
+E011,2026-12-01 12:08:00,File Access,analyst,172.16.0.10,PC-30,Access to a confidential document,G5

@@ -35,6 +35,15 @@ def preprocess_events(df: pd.DataFrame) -> pd.DataFrame:
 
     df = df.copy()
 
+    valid_event_ids = (
+        df["event_id"].notna()
+        & df["event_id"].astype(str).str.strip().ne("")
+    )
+    df = df.loc[valid_event_ids].copy()
+
+    if df.empty:
+        raise ValueError("Нет событий с заполненным event_id.")
+
     # Удаляем дубликаты событий
     df = df.drop_duplicates(subset=["event_id"])
 

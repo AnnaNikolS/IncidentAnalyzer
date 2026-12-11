@@ -9,6 +9,7 @@ def cluster_events_dbscan(
     df: pd.DataFrame,
     eps: float = 0.60,
     min_samples: int = 2,
+    time_window_minutes: int = 30,
 ) -> pd.DataFrame:
     """
     Группирует связанные события информационной безопасности.
@@ -22,7 +23,7 @@ def cluster_events_dbscan(
         result["incident_id"] = pd.Series(dtype="int64")
         return result
 
-    if eps <= 0 or min_samples < 1:
+    if eps <= 0 or min_samples < 1 or time_window_minutes <= 0:
         raise ValueError("Некорректные параметры DBSCAN.")
 
     required_columns = [
@@ -116,13 +117,13 @@ def cluster_events_dbscan(
                     timestamps[i] - timestamps[j]
                 )
 
-                # Максимальный временной интервал — 30 минут.
-                if time_difference > 30:
+                # Не связываем события, разделённые слишком большим окном.
+                if time_difference > time_window_minutes:
                     distance = 1.0
 
                 else:
                     time_score = (
-                        time_difference / 30
+                        time_difference / time_window_minutes
                     ) * 0.30
 
                     event_score = (

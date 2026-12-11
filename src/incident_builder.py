@@ -84,6 +84,7 @@ def build_incident_cards(
         users = get_unique_values(group["user"])
         ips = get_unique_values(group["source_ip"])
         hosts = get_unique_values(group["host"])
+        event_types = get_unique_values(group["event_type"])
 
         if len(users) == 1:
             explanations.append(
@@ -112,6 +113,15 @@ def build_incident_cards(
             explanations.append(
                 f"Использовались разные компьютеры: "
                 f"{', '.join(hosts)}"
+            )
+
+        if len(event_types) == 1:
+            explanations.append(
+                f"Общий тип события: {event_types[0]}"
+            )
+        elif len(event_types) > 1:
+            explanations.append(
+                f"Типы событий: {', '.join(event_types)}"
             )
 
         first_seen = group["timestamp"].min()

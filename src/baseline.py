@@ -39,12 +39,38 @@ def group_events_baseline(
 
     result = result.dropna(subset=["timestamp"])
 
+    if result.empty:
+        result["incident_id"] = pd.Series(dtype="int64")
+        return result
+
+    normalized_ips = (
+        result["source_ip"]
+        .fillna("unknown")
+        .astype(str)
+        .str.strip()
+        .str.lower()
+    )
+    unknown_ips = normalized_ips.isin({"", "unknown", "nan", "none"})
+
+    # Отсутствующий адрес не подтверждает связь между событиями.
+    grouping_keys = normalized_ips.tolist()
+    unknown_positions = [
+        index
+        for index, is_unknown in enumerate(unknown_ips.tolist())
+        if is_unknown
+    ]
+    for row_number, position in enumerate(unknown_positions):
+        grouping_keys[position] = f"__missing_ip_{row_number}"
+    result["_grouping_key"] = grouping_keys
+    result["_original_order"] = range(len(result))
+
     result = result.sort_values(
-        by=["source_ip", "timestamp"]
+        by=["_grouping_key", "timestamp", "_original_order"],
+        kind="stable",
     ).copy()
 
     time_difference = (
-        result.groupby("source_ip")["timestamp"]
+        result.groupby("_grouping_key", sort=False)["timestamp"]
         .diff()
     )
 
@@ -57,6 +83,9 @@ def group_events_baseline(
 
     result["incident_id"] = new_incident.cumsum().astype(int)
 
-    result = result.sort_index()
+    result = (
+        result.sort_values("_original_order", kind="stable")
+        .drop(columns=["_grouping_key", "_original_order"])
+    )
 
     return result

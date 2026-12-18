@@ -404,7 +404,7 @@ python run_advanced_evaluation.py
 python run_holdout_evaluation.py
 ```
 
-Подробный порядок оценки и список результатов для отчёта приведены в `docs/EVALUATION_PROTOCOL.md`. Скрипт также сохраняет параметры, версии Python и зависимостей, размер набора и SHA-256 его файла в `results/holdout_evaluation_metadata.json`. План 10–15-минутной защиты находится в `docs/DEFENSE.md`.
+Подробный порядок оценки и список результатов для отчёта приведены в `docs/EVALUATION_PROTOCOL.md`. Скрипт также сохраняет параметры, версии Python и зависимостей, размер набора и SHA-256 его файла в `results/holdout_evaluation_metadata.json`. 
 
 Результаты экспериментов сохраняются в каталоге `results` в формате CSV. Скрипт holdout-оценки создаёт `results/holdout_evaluation_comparison.csv`. После фиксации параметров не меняйте их на основании этого результата; иначе подготовьте новый holdout.
 
